@@ -21,74 +21,147 @@ st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
 
+:root {
+    --page-bg: #F3F6FA;
+    --surface: #FFFFFF;
+    --navy: #14243A;
+    --teal: #087E8B;
+    --teal-hover: #066672;
+    --text: #1D2939;
+    --muted: #667085;
+    --border: #DCE3EA;
+    --pale-teal: #E6F3F4;
+}
+
 .stApp {
-    background: #f5f7f2;
-    color: #172524;
+    background: var(--page-bg);
+    color: var(--text);
     font-family: 'DM Sans', sans-serif;
 }
 
-[data-testid="stSidebar"] {
-    background: #ffffff;
-    border-right: 1px solid #e5eae3;
+[data-testid="stHeader"] {
+    background: rgba(243, 246, 250, 0.95);
 }
 
-h1, h2, h3 {
+[data-testid="stSidebar"] {
+    background: var(--navy);
+    border-right: 1px solid #263A51;
+}
+
+[data-testid="stSidebar"] * {
+    color: #F4F7FB;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    color: #E4EBF2;
+}
+
+h1, h2, h3, h4 {
     font-family: 'Manrope', sans-serif !important;
-    color: #172524 !important;
+    color: var(--navy) !important;
+}
+
+p, label {
+    color: var(--text);
 }
 
 .hero {
-    background: #176b58;
-    color: white;
-    padding: 30px;
-    border-radius: 22px;
-    margin-bottom: 20px;
+    background: linear-gradient(120deg, #14243A 0%, #087E8B 100%);
+    color: #FFFFFF;
+    padding: 32px;
+    border-radius: 20px;
+    margin-bottom: 22px;
+    box-shadow: 0 8px 24px rgba(20, 36, 58, 0.12);
 }
 
-.hero h1 {
-    color: white !important;
+.hero h1, .hero p, .hero span {
+    color: #FFFFFF !important;
 }
 
 .card {
-    background: white;
-    border: 1px solid #e5eae3;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 18px;
-    margin: 8px 0;
+    padding: 20px;
+    margin: 10px 0;
+    box-shadow: 0 3px 12px rgba(20, 36, 58, 0.05);
 }
 
 .tag {
     display: inline-block;
-    background: #e5f3ed;
-    color: #176b58;
-    padding: 4px 10px;
+    background: var(--pale-teal);
+    color: #066672;
+    padding: 5px 11px;
     border-radius: 20px;
     font-size: 12px;
-    font-weight: bold;
-}
-
-div.stButton > button {
-    border-radius: 10px;
     font-weight: 700;
 }
 
+div.stButton > button {
+    background: #FFFFFF;
+    color: var(--navy);
+    border: 1px solid #B8C5D3;
+    border-radius: 10px;
+    font-weight: 700;
+    padding: 0.55rem 1rem;
+    transition: all 0.2s ease;
+}
+
+div.stButton > button:hover {
+    background: #EAF0F5;
+    color: var(--navy);
+    border-color: #8295A9;
+}
+
 div.stButton > button[kind="primary"] {
-    background: #176b58;
-    color: white;
-    border: 0;
+    background: var(--teal);
+    color: #FFFFFF;
+    border: 1px solid var(--teal);
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background: var(--teal-hover);
+    color: #FFFFFF;
+    border-color: var(--teal-hover);
 }
 
 [data-testid="stMetric"] {
-    background: white;
-    border: 1px solid #e5eae3;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 14px;
+    padding: 16px;
+    box-shadow: 0 3px 12px rgba(20, 36, 58, 0.05);
+}
+
+[data-testid="stMetricLabel"] {
+    color: var(--muted) !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: var(--teal) !important;
+    font-weight: 700;
+}
+
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div,
+[data-baseweb="textarea"] > div {
+    background: #FFFFFF;
+    border-color: #B8C5D3;
+    border-radius: 9px;
+}
+
+div[data-testid="stProgress"] > div > div {
+    background: var(--teal);
+}
+
+hr {
+    border-color: var(--border);
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# The CSV topic labels must match the topics used in the app.
+# The CSV is in the repository root beside recallmap_app.py.
 DATA_PATH = Path(__file__).parent / "study_coach_training_data.csv"
 
 
@@ -171,7 +244,7 @@ def train_model(csv_path):
 if not DATA_PATH.exists():
     st.error(
         "Dataset not found. Add "
-        "`data/study_coach_training_data.csv` to your GitHub repository."
+        "`study_coach_training_data.csv` beside `recallmap_app.py`."
     )
     st.stop()
 
@@ -324,7 +397,7 @@ QUESTIONS = {
                 "Format the user interface"
             ],
             "answer": "Find relevant source passages",
-            "explanation": "The retriever searches a knowledge collection for context relevant to a question."
+            "explanation": "The retriever searches a knowledge collection for relevant context."
         },
         {
             "question": "Why include retrieved context in the prompt?",
@@ -335,7 +408,7 @@ QUESTIONS = {
                 "Change Python syntax"
             ],
             "answer": "Ground the response in relevant information",
-            "explanation": "Relevant context can help the language model answer using supplied sources."
+            "explanation": "Relevant context can help the model answer using supplied sources."
         },
     ],
 }
