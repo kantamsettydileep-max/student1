@@ -1,14 +1,22 @@
-import streamlit as st
-import pandas as pd
+from pathlib import Path
 from datetime import date, timedelta
 
+import pandas as pd
+import streamlit as st
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+
 st.set_page_config(
-    page_title="RecallMap | Study Coach",
+    page_title="RecallMap | Tech Study Coach",
     page_icon="🧠",
     layout="wide"
 )
 
-# ---------- STYLE ----------
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
@@ -18,14 +26,17 @@ st.markdown("""
     color: #172524;
     font-family: 'DM Sans', sans-serif;
 }
+
 [data-testid="stSidebar"] {
     background: #ffffff;
     border-right: 1px solid #e5eae3;
 }
+
 h1, h2, h3 {
     font-family: 'Manrope', sans-serif !important;
     color: #172524 !important;
 }
+
 .hero {
     background: #176b58;
     color: white;
@@ -33,9 +44,11 @@ h1, h2, h3 {
     border-radius: 22px;
     margin-bottom: 20px;
 }
+
 .hero h1 {
     color: white !important;
 }
+
 .card {
     background: white;
     border: 1px solid #e5eae3;
@@ -43,6 +56,7 @@ h1, h2, h3 {
     padding: 18px;
     margin: 8px 0;
 }
+
 .tag {
     display: inline-block;
     background: #e5f3ed;
@@ -52,15 +66,18 @@ h1, h2, h3 {
     font-size: 12px;
     font-weight: bold;
 }
+
 div.stButton > button {
     border-radius: 10px;
     font-weight: 700;
 }
+
 div.stButton > button[kind="primary"] {
     background: #176b58;
     color: white;
     border: 0;
 }
+
 [data-testid="stMetric"] {
     background: white;
     border: 1px solid #e5eae3;
@@ -71,113 +88,312 @@ div.stButton > button[kind="primary"] {
 """, unsafe_allow_html=True)
 
 
-# ---------- SAMPLE QUESTIONS ----------
-QUESTIONS = {
-    "Linear equations": [
-        {
-            "question": "Solve for x: 3x + 5 = 20",
-            "choices": ["x = 5", "x = 8", "x = 15", "x = 25"],
-            "answer": "x = 5",
-            "explanation": "Subtract 5 from both sides to get 3x = 15. Divide by 3, so x = 5."
-        },
-        {
-            "question": "Solve for x: 2(x - 4) = 10",
-            "choices": ["x = 1", "x = 9", "x = 12", "x = 18"],
-            "answer": "x = 9",
-            "explanation": "Divide by 2 to get x - 4 = 5. Add 4, so x = 9."
-        }
-    ],
-    "Factoring": [
-        {
-            "question": "Factor x² + 5x + 6",
-            "choices": [
-                "(x + 2)(x + 3)",
-                "(x + 1)(x + 6)",
-                "(x - 2)(x - 3)",
-                "(x + 5)(x + 1)"
-            ],
-            "answer": "(x + 2)(x + 3)",
-            "explanation": "2 and 3 multiply to 6 and add to 5."
-        },
-        {
-            "question": "Factor x² - 9",
-            "choices": [
-                "(x - 3)²",
-                "(x - 9)(x + 1)",
-                "(x - 3)(x + 3)",
-                "Cannot be factored"
-            ],
-            "answer": "(x - 3)(x + 3)",
-            "explanation": "This is a difference of squares: a² - b² = (a - b)(a + b)."
-        }
-    ],
-    "Functions & graphs": [
-        {
-            "question": "For f(x) = 2x + 1, what is f(3)?",
-            "choices": ["5", "6", "7", "8"],
-            "answer": "7",
-            "explanation": "Replace x with 3: 2 × 3 + 1 = 7."
-        }
-    ],
-    "Fractions & ratios": [
-        {
-            "question": "What is 3/4 + 1/8?",
-            "choices": ["4/12", "5/8", "7/8", "1"],
-            "answer": "7/8",
-            "explanation": "Convert 3/4 to 6/8. Then 6/8 + 1/8 = 7/8."
-        }
-    ],
-    "Exponents": [
-        {
-            "question": "Simplify x³ × x²",
-            "choices": ["x⁵", "x⁶", "2x⁵", "x"],
-            "answer": "x⁵",
-            "explanation": "When multiplying powers with the same base, add the exponents: 3 + 2 = 5."
-        }
+# The CSV topic labels must match the topics used in the app.
+DATA_PATH = (
+    Path(__file__).parent
+    / "data"
+    / "study_coach_training_data.csv"
+)
+
+
+# ---------------- TRAIN THE ML MODEL ----------------
+@st.cache_resource
+def train_model(csv_path):
+    data = pd.read_csv(csv_path)
+
+    feature_columns = [
+        "topic",
+        "days_since_review",
+        "previous_accuracy",
+        "prior_attempts",
+        "confidence",
+        "response_seconds",
     ]
+
+    target_column = "recalled_correctly"
+    required_columns = feature_columns + [target_column]
+
+    missing_columns = [
+        column for column in required_columns
+        if column not in data.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            f"Dataset is missing columns: {missing_columns}"
+        )
+
+    data = data.dropna(subset=required_columns).copy()
+    data[target_column] = data[target_column].astype(int)
+
+    X = data[feature_columns]
+    y = data[target_column]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.2,
+        random_state=42,
+        stratify=y
+    )
+
+    preprocessing = ColumnTransformer(
+        transformers=[
+            (
+                "categorical",
+                OneHotEncoder(handle_unknown="ignore"),
+                ["topic", "confidence"]
+            ),
+            (
+                "numeric",
+                StandardScaler(),
+                [
+                    "days_since_review",
+                    "previous_accuracy",
+                    "prior_attempts",
+                    "response_seconds"
+                ]
+            )
+        ]
+    )
+
+    model = Pipeline(
+        steps=[
+            ("preprocessing", preprocessing),
+            ("classifier", LogisticRegression(max_iter=1000))
+        ]
+    )
+
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+    test_accuracy = accuracy_score(y_test, predictions)
+
+    return model, data, test_accuracy
+
+
+if not DATA_PATH.exists():
+    st.error(
+        "Dataset not found. Add "
+        "`data/study_coach_training_data.csv` to your GitHub repository."
+    )
+    st.stop()
+
+try:
+    model, training_data, test_accuracy = train_model(str(DATA_PATH))
+except Exception as error:
+    st.error(f"Could not load or train the model: {error}")
+    st.stop()
+
+
+# ---------------- SAMPLE COMPUTER TOPIC QUESTIONS ----------------
+QUESTIONS = {
+    "Python": [
+        {
+            "question": "What does len([10, 20, 30]) return?",
+            "choices": ["2", "3", "30", "None"],
+            "answer": "3",
+            "explanation": "len() returns the number of items in the list."
+        },
+        {
+            "question": "Which keyword defines a function in Python?",
+            "choices": ["func", "define", "def", "function"],
+            "answer": "def",
+            "explanation": "Python function definitions start with def."
+        },
+        {
+            "question": "What is the result of 7 // 2?",
+            "choices": ["3", "3.5", "4", "1"],
+            "answer": "3",
+            "explanation": "// is floor division, so the fractional part is discarded."
+        },
+    ],
+
+    "Machine Learning": [
+        {
+            "question": "What is the purpose of a test set?",
+            "choices": [
+                "Train the model",
+                "Estimate performance on unseen data",
+                "Clean the data",
+                "Choose column names"
+            ],
+            "answer": "Estimate performance on unseen data",
+            "explanation": "A held-out test set checks how well a trained model generalizes."
+        },
+        {
+            "question": "Which task predicts a category such as spam or not spam?",
+            "choices": ["Regression", "Classification", "Clustering", "Scaling"],
+            "answer": "Classification",
+            "explanation": "Classification predicts a discrete class label."
+        },
+        {
+            "question": "What does overfitting mean?",
+            "choices": [
+                "The model is too simple",
+                "The model memorizes training patterns and generalizes poorly",
+                "The dataset has no labels",
+                "The model has no features"
+            ],
+            "answer": "The model memorizes training patterns and generalizes poorly",
+            "explanation": "An overfit model performs well on training data but poorly on new data."
+        },
+    ],
+
+    "Deep Learning": [
+        {
+            "question": "What is a common building block of a neural network?",
+            "choices": ["Neuron", "Database row", "Router", "Spreadsheet"],
+            "answer": "Neuron",
+            "explanation": "Neural networks combine connected units often called neurons."
+        },
+        {
+            "question": "What does an activation function add to a neural network?",
+            "choices": [
+                "Non-linearity",
+                "More training labels",
+                "A database",
+                "A test set"
+            ],
+            "answer": "Non-linearity",
+            "explanation": "Activation functions let networks learn non-linear relationships."
+        },
+        {
+            "question": "Which method is commonly used to update neural network weights?",
+            "choices": [
+                "Backpropagation with gradient descent",
+                "Sorting",
+                "Web scraping",
+                "One-hot decoding"
+            ],
+            "answer": "Backpropagation with gradient descent",
+            "explanation": "Backpropagation computes gradients, which an optimizer uses to update weights."
+        },
+    ],
+
+    "NLP": [
+        {
+            "question": "What is tokenization in NLP?",
+            "choices": [
+                "Splitting text into units",
+                "Encrypting a model",
+                "Removing all labels",
+                "Sorting documents by date"
+            ],
+            "answer": "Splitting text into units",
+            "explanation": "Tokenization breaks text into words, subwords, or other units."
+        },
+        {
+            "question": "What does sentiment analysis identify?",
+            "choices": [
+                "Opinion or emotional tone in text",
+                "Image dimensions",
+                "Database keys",
+                "Audio volume"
+            ],
+            "answer": "Opinion or emotional tone in text",
+            "explanation": "Sentiment analysis classifies text as positive, negative, neutral, or similar."
+        },
+        {
+            "question": "What is an embedding?",
+            "choices": [
+                "A numeric vector representing content",
+                "A text file extension",
+                "A database password",
+                "A chart title"
+            ],
+            "answer": "A numeric vector representing content",
+            "explanation": "Embeddings represent text or other items as vectors for machine learning."
+        },
+    ],
+
+    "RAG": [
+        {
+            "question": "What does RAG stand for?",
+            "choices": [
+                "Retrieval-Augmented Generation",
+                "Random Answer Generator",
+                "Ranked Agent Graph",
+                "Retrieved AI Gateway"
+            ],
+            "answer": "Retrieval-Augmented Generation",
+            "explanation": "RAG retrieves relevant information and provides it to a generative model."
+        },
+        {
+            "question": "What is the retriever's role in a RAG system?",
+            "choices": [
+                "Find relevant source passages",
+                "Write the final answer by itself",
+                "Train the language model",
+                "Format the user interface"
+            ],
+            "answer": "Find relevant source passages",
+            "explanation": "The retriever searches a knowledge collection for context relevant to a question."
+        },
+        {
+            "question": "Why include retrieved context in the prompt?",
+            "choices": [
+                "Ground the response in relevant information",
+                "Increase image resolution",
+                "Remove the need for a question",
+                "Change Python syntax"
+            ],
+            "answer": "Ground the response in relevant information",
+            "explanation": "Relevant context can help the language model answer using supplied sources."
+        },
+    ],
 }
 
 
-# ---------- SESSION DATA ----------
-if "page" not in st.session_state:
-    st.session_state.page = "Today"
+# ---------------- SESSION STATE ----------------
+defaults = {
+    "page": "Today",
+    "history": [],
+    "practice_topic": None,
+    "question_index": 0,
+    "answer_checked": False,
+    "answer_correct": False,
+    "mastery": {topic: 55 for topic in QUESTIONS},
+    "last_practiced": {
+        topic: date.today() - timedelta(days=index + 1)
+        for index, topic in enumerate(QUESTIONS)
+    },
+}
 
-if "mastery" not in st.session_state:
-    st.session_state.mastery = {
-        topic: 55 for topic in QUESTIONS
-    }
-
-if "last_practiced" not in st.session_state:
-    st.session_state.last_practiced = {
-        topic: date.today() - timedelta(days=i + 1)
-        for i, topic in enumerate(QUESTIONS)
-    }
-
-if "history" not in st.session_state:
-    st.session_state.history = []
-
-if "practice_topic" not in st.session_state:
-    st.session_state.practice_topic = None
-
-if "question_index" not in st.session_state:
-    st.session_state.question_index = 0
-
-if "answer_checked" not in st.session_state:
-    st.session_state.answer_checked = False
-
-if "answer_correct" not in st.session_state:
-    st.session_state.answer_correct = False
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
 
-# ---------- HELPERS ----------
-def recall_score(topic):
-    """Estimate recall from mastery and days since last practice."""
-    days_ago = (date.today() - st.session_state.last_practiced[topic]).days
-    mastery = st.session_state.mastery[topic] / 100
+# ---------------- MODEL PREDICTION ----------------
+def predict_recall(topic):
+    days_since_review = (
+        date.today() - st.session_state.last_practiced[topic]
+    ).days
 
-    # Simple decay estimate for this first version.
-    recall = mastery * (0.92 ** days_ago)
-    return max(0, min(1, recall))
+    topic_history = [
+        row for row in st.session_state.history
+        if row["topic"] == topic
+    ]
+
+    if topic_history:
+        previous_accuracy = (
+            sum(row["correct"] for row in topic_history)
+            / len(topic_history)
+        )
+    else:
+        previous_accuracy = st.session_state.mastery[topic] / 100
+
+    features = pd.DataFrame([{
+        "topic": topic,
+        "days_since_review": days_since_review,
+        "previous_accuracy": previous_accuracy,
+        "prior_attempts": max(1, len(topic_history)),
+        "confidence": "medium",
+        "response_seconds": 20.0,
+    }])
+
+    return float(model.predict_proba(features)[0][1])
 
 
 def start_practice(topic):
@@ -187,59 +403,61 @@ def start_practice(topic):
     st.session_state.page = "Practice"
 
 
-# ---------- LEFT NAVIGATION ----------
+# ---------------- LEFT NAVIGATION ----------------
+pages = [
+    "Today",
+    "Practice",
+    "Review plan",
+    "My progress",
+    "Topics & settings",
+]
+
 with st.sidebar:
     st.markdown("## 🧠 RecallMap")
-    st.caption("YOUR PERSONAL STUDY COACH")
-    st.divider()
+    st.caption("YOUR PERSONAL TECH STUDY COACH")
 
     selected_page = st.radio(
         "Navigate",
-        [
-            "Today",
-            "Practice",
-            "Review plan",
-            "My progress",
-            "Topics & settings"
-        ],
-        index=[
-            "Today",
-            "Practice",
-            "Review plan",
-            "My progress",
-            "Topics & settings"
-        ].index(st.session_state.page),
+        pages,
+        index=pages.index(st.session_state.page),
         label_visibility="collapsed"
     )
-
     st.session_state.page = selected_page
 
     st.divider()
-    average_mastery = sum(st.session_state.mastery.values()) / len(QUESTIONS)
-    st.caption("OVERALL MASTERY")
+    st.caption("MODEL STATUS")
+    st.success("Logistic Regression trained")
+
+    st.metric("Held-out test accuracy", f"{test_accuracy:.1%}")
+    st.caption(f"Training examples: {len(training_data):,}")
+
+    average_mastery = (
+        sum(st.session_state.mastery.values()) / len(QUESTIONS)
+    )
+    st.divider()
+    st.caption("YOUR TOPIC MASTERY")
     st.progress(average_mastery / 100)
-    st.caption(f"{average_mastery:.0f}% across {len(QUESTIONS)} topics")
+    st.caption(f"{average_mastery:.0f}% average")
 
 
-# ---------- TODAY PAGE ----------
+# ---------------- TODAY PAGE ----------------
 if st.session_state.page == "Today":
-    topics_by_recall = sorted(QUESTIONS, key=recall_score)
-    next_topic = topics_by_recall[0]
+    next_topic = min(QUESTIONS, key=predict_recall)
 
     st.markdown("""
     <div class="hero">
-        <span>YOUR STUDY SPACE</span>
-        <h1>Small reviews. Stronger memory.</h1>
-        <p>Pick up where you left off and build lasting recall, one topic at a time.</p>
+        <span>YOUR TECH STUDY SPACE</span>
+        <h1>Learn a little. Build real skills.</h1>
+        <p>Practice Python, machine learning, deep learning, NLP, and RAG.</p>
     </div>
     """, unsafe_allow_html=True)
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Topics", len(QUESTIONS))
     col2.metric("Questions answered", len(st.session_state.history))
-    col3.metric("Average mastery", f"{average_mastery:.0f}%")
+    col3.metric("Model test accuracy", f"{test_accuracy:.1%}")
 
-    st.markdown("### Suggested for you")
+    st.markdown("### Suggested next topic")
 
     days_ago = (
         date.today() - st.session_state.last_practiced[next_topic]
@@ -247,9 +465,9 @@ if st.session_state.page == "Today":
 
     st.markdown(f"""
     <div class="card">
-        <span class="tag">RECOMMENDED REVIEW</span>
+        <span class="tag">ML RECOMMENDATION</span>
         <h3>{next_topic}</h3>
-        <p>Estimated recall: {recall_score(next_topic) * 100:.0f}%</p>
+        <p>Estimated chance of a correct answer: {predict_recall(next_topic):.0%}</p>
         <p>Last practiced {days_ago} day(s) ago.</p>
     </div>
     """, unsafe_allow_html=True)
@@ -258,8 +476,7 @@ if st.session_state.page == "Today":
         start_practice(next_topic)
         st.rerun()
 
-    st.markdown("### Your topics")
-
+    st.markdown("### All learning topics")
     for topic, mastery in st.session_state.mastery.items():
         st.markdown(f"""
         <div class="card">
@@ -269,12 +486,15 @@ if st.session_state.page == "Today":
         """, unsafe_allow_html=True)
 
 
-# ---------- PRACTICE PAGE ----------
+# ---------------- PRACTICE PAGE ----------------
 elif st.session_state.page == "Practice":
     st.title("Practice")
 
     if st.session_state.practice_topic is None:
-        chosen_topic = st.selectbox("Choose a topic", list(QUESTIONS))
+        chosen_topic = st.selectbox(
+            "Choose a computer science topic",
+            list(QUESTIONS)
+        )
 
         if st.button("Begin practice", type="primary"):
             start_practice(chosen_topic)
@@ -290,13 +510,15 @@ elif st.session_state.page == "Practice":
 
             if st.button("Choose another topic"):
                 st.session_state.practice_topic = None
-                st.session_state.page = "Practice"
                 st.rerun()
 
         else:
             current_question = topic_questions[index]
 
-            st.caption(f"{topic.upper()} · QUESTION {index + 1} OF {len(topic_questions)}")
+            st.caption(
+                f"{topic.upper()} · QUESTION "
+                f"{index + 1} OF {len(topic_questions)}"
+            )
             st.progress((index + 1) / len(topic_questions))
 
             st.markdown(f"""
@@ -315,7 +537,7 @@ elif st.session_state.page == "Practice":
 
             confidence = st.select_slider(
                 "How sure are you?",
-                options=["Guessing", "Somewhat sure", "Very sure"],
+                options=["low", "medium", "high"],
                 key=f"confidence_{topic}_{index}",
                 disabled=st.session_state.answer_checked
             )
@@ -328,17 +550,19 @@ elif st.session_state.page == "Practice":
                     st.session_state.history.append({
                         "date": date.today().isoformat(),
                         "topic": topic,
-                        "correct": correct,
+                        "correct": int(correct),
                         "confidence": confidence
                     })
 
                     if correct:
                         st.session_state.mastery[topic] = min(
-                            100, st.session_state.mastery[topic] + 7
+                            100,
+                            st.session_state.mastery[topic] + 7
                         )
                     else:
                         st.session_state.mastery[topic] = max(
-                            0, st.session_state.mastery[topic] - 4
+                            0,
+                            st.session_state.mastery[topic] - 4
                         )
 
                     st.session_state.last_practiced[topic] = date.today()
@@ -347,10 +571,13 @@ elif st.session_state.page == "Practice":
 
             if st.session_state.answer_checked:
                 if st.session_state.answer_correct:
-                    st.success("Correct! " + current_question["explanation"])
+                    st.success(
+                        "Correct! " + current_question["explanation"]
+                    )
                 else:
                     st.warning(
-                        f"Not quite. The answer is **{current_question['answer']}**. "
+                        f'Not quite. The answer is '
+                        f'**{current_question["answer"]}**. '
                         + current_question["explanation"]
                     )
 
@@ -365,22 +592,29 @@ elif st.session_state.page == "Practice":
                 st.rerun()
 
 
-# ---------- REVIEW PLAN PAGE ----------
+# ---------------- REVIEW PLAN PAGE ----------------
 elif st.session_state.page == "Review plan":
     st.title("Your review plan")
-    st.write("Start with topics where your estimated recall may be fading.")
+    st.write(
+        "The trained model ranks topics by estimated chance "
+        "of answering correctly."
+    )
 
-    ranked_topics = sorted(QUESTIONS, key=recall_score)
-
-    for topic in ranked_topics:
-        score = recall_score(topic)
-        days_ago = (date.today() - st.session_state.last_practiced[topic]).days
+    for topic in sorted(QUESTIONS, key=predict_recall):
+        probability = predict_recall(topic)
+        days_ago = (
+            date.today() - st.session_state.last_practiced[topic]
+        ).days
+        label = "REVIEW SOON" if probability < 0.55 else "COMING UP"
 
         st.markdown(f"""
         <div class="card">
-            <span class="tag">{'REVIEW TODAY' if score < 0.5 else 'COMING UP'}</span>
+            <span class="tag">{label}</span>
             <h3>{topic}</h3>
-            <p>Estimated recall: {score * 100:.0f}% · Last practiced {days_ago} day(s) ago</p>
+            <p>
+                Estimated recall: {probability:.0%}
+                · Last practiced {days_ago} day(s) ago
+            </p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -388,34 +622,38 @@ elif st.session_state.page == "Review plan":
             start_practice(topic)
             st.rerun()
 
-    with st.expander("How are reviews recommended?"):
+    with st.expander("How does the model work?"):
         st.write(
-            "Recall is estimated from your current topic mastery and how many days "
-            "have passed since practice. It is a learning aid, not a formal assessment."
+            "Logistic regression is trained from the CSV labels. "
+            "It uses topic, time since review, previous accuracy, "
+            "attempt count, confidence, and response time to estimate recall."
         )
 
 
-# ---------- PROGRESS PAGE ----------
+# ---------------- PROGRESS PAGE ----------------
 elif st.session_state.page == "My progress":
     st.title("My progress")
 
     total_questions = len(st.session_state.history)
 
     if total_questions:
-        correct_count = sum(item["correct"] for item in st.session_state.history)
+        correct_count = sum(
+            row["correct"] for row in st.session_state.history
+        )
         accuracy = correct_count / total_questions * 100
     else:
         accuracy = 0
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Questions answered", total_questions)
-    col2.metric("Accuracy", f"{accuracy:.0f}%" if total_questions else "—")
-    col3.metric(
-        "Topics practiced",
-        len(set(item["topic"] for item in st.session_state.history))
+    col2.metric(
+        "Practice accuracy",
+        f"{accuracy:.0f}%" if total_questions else "—"
     )
+    col3.metric("Training dataset rows", f"{len(training_data):,}")
 
     st.markdown("### Mastery by topic")
+
     mastery_df = pd.DataFrame({
         "Topic": list(st.session_state.mastery.keys()),
         "Mastery": list(st.session_state.mastery.values())
@@ -427,20 +665,31 @@ elif st.session_state.page == "My progress":
 
     if st.session_state.history:
         history_df = pd.DataFrame(st.session_state.history[::-1])
-        st.dataframe(history_df, use_container_width=True, hide_index=True)
+        st.dataframe(
+            history_df,
+            use_container_width=True,
+            hide_index=True
+        )
     else:
-        st.info("Answer a practice question to start seeing your progress.")
+        st.info("Answer a practice question to see your progress here.")
 
 
-# ---------- TOPICS PAGE ----------
+# ---------------- TOPICS AND SETTINGS PAGE ----------------
 elif st.session_state.page == "Topics & settings":
     st.title("Topics & settings")
-    st.write("Choose any topic to practice.")
 
     for topic, questions in QUESTIONS.items():
-        with st.expander(f"{topic} · {len(questions)} sample question(s)"):
+        with st.expander(
+            f"{topic} · {len(questions)} sample questions"
+        ):
             st.progress(st.session_state.mastery[topic] / 100)
-            st.caption(f"Estimated mastery: {st.session_state.mastery[topic]}%")
+            st.caption(
+                f"App mastery estimate: "
+                f"{st.session_state.mastery[topic]}%"
+            )
+            st.caption(
+                f"ML recall estimate: {predict_recall(topic):.0%}"
+            )
 
             if st.button(f"Practice {topic}", key=f"topic_{topic}"):
                 start_practice(topic)
@@ -448,15 +697,22 @@ elif st.session_state.page == "Topics & settings":
 
     st.divider()
     st.caption(
-        "This prototype uses sample algebra questions. Your practice data is saved "
-        "for the current Streamlit session."
+        "This prototype uses sample concept questions and synthetic "
+        "practice-history training data."
     )
 
     if st.button("Reset demo progress"):
-        for key in [
-            "history", "mastery", "last_practiced", "practice_topic",
-            "question_index", "answer_checked", "answer_correct"
-        ]:
+        keys_to_reset = [
+            "history",
+            "mastery",
+            "last_practiced",
+            "practice_topic",
+            "question_index",
+            "answer_checked",
+            "answer_correct"
+        ]
+
+        for key in keys_to_reset:
             st.session_state.pop(key, None)
 
         st.rerun()
