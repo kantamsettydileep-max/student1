@@ -89,11 +89,7 @@ div.stButton > button[kind="primary"] {
 
 
 # The CSV topic labels must match the topics used in the app.
-DATA_PATH = (
-    Path(__file__).parent
-    / "data"
-    / "study_coach_training_data.csv"
-)
+DATA_PATH = Path(__file__).parent / "study_coach_training_data.csv"
 
 
 # ---------------- TRAIN THE ML MODEL ----------------
