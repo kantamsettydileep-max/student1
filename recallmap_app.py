@@ -17,52 +17,47 @@ st.set_page_config(
     layout="wide"
 )
 
+# ---------------- PROFESSIONAL HIGH-CONTRAST STYLE ----------------
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
 
 :root {
-    --page-bg: #F3F6FA;
-    --surface: #FFFFFF;
-    --navy: #14243A;
+    --page: #F4F7FB;
+    --white: #FFFFFF;
+    --ink: #172B4D;
+    --muted: #526277;
     --teal: #087E8B;
-    --teal-hover: #066672;
-    --text: #1D2939;
-    --muted: #667085;
-    --border: #DCE3EA;
-    --pale-teal: #E6F3F4;
+    --teal-dark: #066672;
+    --line: #D5DEE8;
 }
 
 .stApp {
-    background: var(--page-bg);
-    color: var(--text);
+    background: var(--page);
+    color: var(--ink);
     font-family: 'DM Sans', sans-serif;
 }
 
 [data-testid="stHeader"] {
-    background: rgba(243, 246, 250, 0.95);
+    background: rgba(244, 247, 251, 0.96);
 }
 
 [data-testid="stSidebar"] {
-    background: var(--navy);
-    border-right: 1px solid #263A51;
+    background: #FFFFFF;
+    border-right: 1px solid var(--line);
 }
 
 [data-testid="stSidebar"] * {
-    color: #F4F7FB;
-}
-
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-    color: #E4EBF2;
+    color: var(--ink);
 }
 
 h1, h2, h3, h4 {
     font-family: 'Manrope', sans-serif !important;
-    color: var(--navy) !important;
+    color: var(--ink) !important;
 }
 
 p, label {
-    color: var(--text);
+    color: var(--ink);
 }
 
 .hero {
@@ -79,28 +74,34 @@ p, label {
 }
 
 .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: #FFFFFF;
+    color: var(--ink);
+    border: 1px solid var(--line);
     border-radius: 16px;
     padding: 20px;
     margin: 10px 0;
     box-shadow: 0 3px 12px rgba(20, 36, 58, 0.05);
 }
 
+.card h2, .card h3, .card p, .card strong {
+    color: var(--ink) !important;
+}
+
 .tag {
     display: inline-block;
-    background: var(--pale-teal);
-    color: #066672;
+    background: #E6F3F4;
+    color: #075E68 !important;
     padding: 5px 11px;
     border-radius: 20px;
     font-size: 12px;
     font-weight: 700;
 }
 
+/* Standard buttons */
 div.stButton > button {
     background: #FFFFFF;
-    color: var(--navy);
-    border: 1px solid #B8C5D3;
+    color: var(--ink) !important;
+    border: 1px solid #AAB8C7;
     border-radius: 10px;
     font-weight: 700;
     padding: 0.55rem 1rem;
@@ -109,25 +110,27 @@ div.stButton > button {
 
 div.stButton > button:hover {
     background: #EAF0F5;
-    color: var(--navy);
-    border-color: #8295A9;
+    color: var(--ink) !important;
+    border-color: #71849A;
 }
 
+/* Main action buttons */
 div.stButton > button[kind="primary"] {
     background: var(--teal);
-    color: #FFFFFF;
+    color: #FFFFFF !important;
     border: 1px solid var(--teal);
 }
 
 div.stButton > button[kind="primary"]:hover {
-    background: var(--teal-hover);
-    color: #FFFFFF;
-    border-color: var(--teal-hover);
+    background: var(--teal-dark);
+    color: #FFFFFF !important;
+    border-color: var(--teal-dark);
 }
 
+/* Metric cards */
 [data-testid="stMetric"] {
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: #FFFFFF;
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 16px;
     box-shadow: 0 3px 12px rgba(20, 36, 58, 0.05);
@@ -138,16 +141,51 @@ div.stButton > button[kind="primary"]:hover {
 }
 
 [data-testid="stMetricValue"] {
-    color: var(--teal) !important;
+    color: #075E68 !important;
     font-weight: 700;
 }
 
+/* Answer feedback: readable dark text */
+[data-testid="stAlert"] {
+    background: #FFFFFF;
+    border-radius: 12px;
+}
+
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] div,
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"] {
+    color: var(--ink) !important;
+}
+
+/* Dropdowns, inputs, and text areas */
 [data-baseweb="select"] > div,
 [data-baseweb="input"] > div,
 [data-baseweb="textarea"] > div {
     background: #FFFFFF;
-    border-color: #B8C5D3;
+    color: var(--ink);
+    border-color: #AAB8C7;
     border-radius: 9px;
+}
+
+[data-baseweb="popover"] * {
+    color: var(--ink);
+}
+
+/* Expandable sections */
+[data-testid="stExpander"] {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p {
+    color: var(--ink) !important;
+}
+
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {
+    background: #FFFFFF;
 }
 
 div[data-testid="stProgress"] > div > div {
@@ -155,13 +193,13 @@ div[data-testid="stProgress"] > div > div {
 }
 
 hr {
-    border-color: var(--border);
+    border-color: var(--line);
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# The CSV is in the repository root beside recallmap_app.py.
+# Keep the CSV beside recallmap_app.py in your GitHub repository.
 DATA_PATH = Path(__file__).parent / "study_coach_training_data.csv"
 
 
